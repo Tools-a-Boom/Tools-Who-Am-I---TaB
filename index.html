@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Quiz Chars</title>
+<style>
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:#0f1422;color:#e8ecf8;font-family:system-ui,sans-serif}
+#app{height:100dvh;max-width:540px;margin:auto;display:flex;flex-direction:column;gap:8px;padding:10px;padding-bottom:max(10px,env(safe-area-inset-bottom))}
+#top{flex:0 0 10%;min-height:64px;display:flex;flex-direction:column;gap:6px}
+.tabs{display:flex;gap:6px}.tabs button{flex:1;background:#182034;color:#9fb0d4;border:1px solid #26314f;border-radius:10px;padding:8px;font-size:14px}
+select{width:100%;flex:none;background:#182034;color:#9fb0d4;border:1px solid #26314f;border-radius:10px;padding:8px;font-size:14px}
+.tabs button.on{color:#29d8ff;border-color:#29d8ff}
+.bar{display:flex;align-items:center;gap:8px;font-size:13px}
+.prog{flex:1;height:6px;background:#182034;border-radius:4px;overflow:hidden}.prog i{display:block;height:100%;background:#29d8ff;width:0}
+#card{flex:0 0 45%;background:#182034;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px;text-align:center;gap:8px;overflow-y:auto;min-height:0}
+#card img{max-width:100%;flex:1;min-height:0;object-fit:contain}
+.sp{color:#29d8ff;font-weight:700}.ap{color:#f5b82e;font-weight:700}.q{font-size:18px}.d{font-size:15px;line-height:1.4}
+#ans{flex:1;display:flex;flex-direction:column;gap:8px;min-height:0}
+#ans button{flex:1;background:#182034;color:#e8ecf8;border:2px solid #26314f;border-radius:14px;font-size:17px;padding:6px 10px;display:flex;align-items:center;justify-content:center;gap:10px;min-height:0}
+#ans button.ok{background:#22c55e;border-color:#22c55e;color:#fff}#ans button.ko{background:#ef4444;border-color:#ef4444;color:#fff}
+#ans button img{height:100%;max-height:48px;border-radius:6px}
+#ans button.next{background:#29d8ff;color:#0f1422;font-weight:700;flex:0 0 auto;padding:12px}
+.res{flex:1;overflow:auto;width:100%;text-align:left}.res div{display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid #26314f;font-size:13px}.res img{width:48px;height:48px;object-fit:contain;flex:none}
+.big{font-size:40px;font-weight:800;color:#29d8ff}
+</style></head><body><div id="app">
+<div id="top"><div class="tabs"><button id="t0">👁 Visuel</button><button id="t1">⚡ Capacités</button></div>
+<div class="bar"><span id="pg">0 / 50</span><div class="prog"><i id="pb"></i></div><span id="st">🔥 0</span></div></div>
+<div id="card"></div><div id="ans"></div></div>
+<script>
+// ===== DONNÉES (modifiez ici : p = préfixe des fichiers dans assets/) =====
+const CHARS=[
+{n:"Adamantin",p:"Adamantin",s:["Tremblement de terre","Lance une puissante foreuse qui se déplace en ligne droite et inflige périodiquement des dégâts de zone."],a:["Supercharge","Se charge après le rechargement de l'arme principale. À pleine charge, le prochain obus inflige un Coup critique et applique Brûlure."]},
+{n:"Chromite",p:"Chromite",s:["Apocalypse de fer","Active un mode de tir rapide pour une durée limitée ou un certain nombre d'obus."],a:["Point de rupture","Les attaques à l'arme principale peuvent infliger un Coup critique. Plus vos PV sont bas, plus les chances de Coup critique sont élevées."]},
+{n:"Destructeur",p:"Destructeur",s:["Perce-muraille","Charge instantanément une ogive perce-muraille pour le prochain tir, avec des dégâts augmentés et une pénétration murale."],a:["Vision létale","Tenir le mode visée charge de l'énergie pour le prochain tir. Le tir consomme toute l'énergie emmagasinée pour augmenter ses dégâts."]},
+{n:"Fracasseur",p:"Fracasseur",s:["Fête dansante","Déploie des mines sur la zone cible. Lorsque des adversaires s'en approchent, elles explosent après un certain délai et appliquent du cumul d'Élément plasma."],a:["Tempête d'acier","Charge un obus « Tempête d'acier » toutes les quelques secondes. Toucher un adversaire consomme un obus et provoque une explosion."]},
+{n:"MART-7",p:"MART-7",s:["Fureur incandescente","Verrouille rapidement les cibles et lance des missiles vers elles."],a:["Obus en folie","L'arme principale inflige des dégâts supplémentaires aux cibles dépourvues de blindage."]},
+{n:"Héraclès",p:"Heracles",s:["Compte sur moi","Déploie une tourelle de soutien et applique une marque Triple-impact."],a:["Triple-impact","Chaque coup applique une Marque. Au bout de 3, la prochaine attaque tire 3 obus consécutifs et le processus est réinitialisé."]},
+{n:"HATCH-12",p:"HATCH-12",s:["Missile nostalgique","Contrôlez un missile guidé pour attaquer les chars rivaux."],a:["Couenne crépitante","Absorbe l'énergie cinétique lorsque vous êtes touché. Une fois entièrement chargée, convertit l'énergie en Blindage temporaire."]},
+{n:"Ouragan",p:"Ouragan",s:["Kilroy était ici","Vous largue à un point choisi sur la carte et restaure une partie de votre blindage."],a:["Sous pression","Plus de distance signifie plus de dégâts. Toucher des adversaires éloignés applique également du cumul d'Élément plasma."]},
+{n:"Inéluctable",p:"Ineluctable",s:["Demander un service","Appelle un bombardier tactique pour larguer plusieurs bombes dans la direction indiquée."],a:["Essayez de m'arrêter","Les coups portés avec l'arme principale augmentent votre chance de Coup critique. Le bonus est réinitialisé à chaque Coup critique."]},
+{n:"Kratos",p:"Kratos",s:["Là où je pense","Lance plusieurs missiles verticaux à la suite sur les adversaires proches."],a:["Éclosion mortelle","Le char est armé de quatre tourelles qui tirent automatiquement sur la cible verrouillée ou la cible la plus proche."]},
+{n:"Mars",p:"Mars",s:["Menace aérienne","Déploie un hélico de soutien pour attaquer vos adversaires avec une mitrailleuse lourde."],a:["Tempête de fer","Chaque coup applique une Marque de puissance de feu et réduit le temps de rechargement de l'arme, jusqu'à 3 Marques maximum."]},
+{n:"Mjolnir",p:"Mjolnir",s:["Décharge funeste","Libère continuellement des impulsions électriques qui endommagent les adversaires dans un cône frontal pendant une durée limitée. Chaque impulsion applique également du cumul d'Élément électrique."],a:["Stimulotron","Augmente la vitesse de chargement de l'Énergie pour vous et tous les alliés à portée. Gagnez de l'Énergie supplémentaire lorsque les alliés à proximité touchent des adversaires."]},
+{n:"MSTR-102",p:"MSTR-102",s:["Cage de la rage","Pour une courte durée, vous subissez moins de dégâts et tirez des double-tirs rapides avec votre arme principale."],a:["Bousculade","L'arme principale inflige des dégâts supplémentaires aux adversaires près de vous."]},
+{n:"Obsidienne",p:"Obsidienne",s:["Petit coup de pouce","Déploie une station de réparation qui soigne l'allié à portée avec la santé la plus basse."],a:["Sensation de brûlure","Les coups portés avec l'arme principale marquent les adversaires, ce qui augmente les dégâts qu'ils subissent pour une durée limitée. Lorsqu'un adversaire marqué subit assez de dégâts, la marque explose et inflige des dégâts proportionnels."]},
+{n:"Pergélisol",p:"Pergelisol",s:["Accueil glacial","Recharge instantanément des munitions. Les tirs appliquent temporairement du cumul d'Élément gel."],a:["Toupie magique","Chaque tir augmente votre cadence de tir. Le bonus diminue progressivement lorsque vous arrêtez de tirer."]},
+{n:"Phobos",p:"Phobos",s:["Armure fracassante","Activez cette capacité pour gagner du Blindage temporaire équivalent à un pourcentage du blindage principal. Lorsque la Capacité spéciale se termine, le blindage explose et endommage les adversaires à proximité. Le Blindage temporaire explose également s'il est détruit prématurément."],a:["Mini moi","Déploie périodiquement un drone qui vole automatiquement sur les adversaires proches et explose."]},
+{n:"Surpuissant",p:"Surpuissant",s:["Pilonnage à impulsion","Émet une onde de choc d'IEM qui endommage les adversaires proches et applique Dysfonctionnement. Inflige deux fois plus de dégâts aux déployables."],a:["Mégaforce","Après avoir touché un adversaire 3 fois en 2 secondes, le canon Mégaforce s'active et tire sur votre cible."]},
+{n:"RAZR-9",p:"RAZR-9",s:["Essai fumigène","Lance une grenade fumigène qui crée une zone où vous pouvez vous cacher."],a:["Rabat-joie","Confère périodiquement une charge, jusqu'à 3 maximum. Toucher un adversaire consomme une charge, provoque des éclairs rebondissants et applique du cumul d'Élément électrique."]},
+{n:"STLETT-0",p:"STLETT-0",s:["Où est-il passé ?","Devenez invisible et déplacez-vous plus rapidement pour une courte durée. Votre prochaine attaque inflige des dégâts supplémentaires et retire l'invisibilité. Jusqu'à 2 charges maximum. Les adversaires proches peuvent vous détecter même si vous êtes invisible."],a:["Tireur d'élite","Augmente les dégâts de Coup critique et confère 10 % d'Énergie après chaque Coup critique."]},
+{n:"ÉPÉE-11",p:"EPEE-11",s:["Roquette surprise","Appelle une frappe de roquette pour infliger des dégâts de zone massifs."],a:["Maman tigre","Le blindage perdu est converti en Blindage temporaire qui disparaît progressivement."]},
+{n:"Imparable",p:"Imparable",s:["Gros propulseur","Pousse l'accélération au maximum pour foncer en avant et confère un Blindage temporaire. Jusqu'à 2 charges maximum."],a:["Démon de la collision","Percuter quelque chose à grande vitesse avec une collision frontale provoque une explosion qui applique du cumul d'Élément plasma."]},
+{n:"Vulcain",p:"Vulcain",s:["Pluie de napalm","Tire des obus thermiques qui bombardent la zone cible pendant une certaine durée et infligent du cumul d'Élément feu."],a:["Coup de chaleur","Attaquer avec l'arme principale fait monter la température, ce qui augmente vos dégâts et inflige du cumul d'Élément feu à la moitié du seuil. Votre char subira des dégâts si la température dépasse le seuil max."]}
+];
+// ===== IMAGES =====
+const $=s=>document.querySelector(s),N=50,rnd=a=>a[Math.random()*a.length|0];
+const shuf=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const norm=s=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+let IM={};
+async function loadImgs(){
+ const K="quizImgMap";
+ try{const o=location.hostname.split(".")[0],r=location.pathname.split("/")[1];
+  const j=await (await fetch(`https://api.github.com/repos/${o}/${r}/contents/assets`)).json();
+  if(!Array.isArray(j))throw 0;
+  const m={};CHARS.forEach(c=>m[c.p]=j.filter(f=>norm(f.name).startsWith(norm(c.p)+"-")).map(f=>"assets/"+f.name));
+  IM=m;localStorage.setItem(K,JSON.stringify(m));return}catch(e){}
+ try{const m=JSON.parse(localStorage.getItem(K));if(m){IM=m;return}}catch(e){}
+ CHARS.forEach(c=>IM[c.p]=["png","jpg","webp"].map(x=>`assets/${c.p}-1.${x}`));
+}
+function img(list){const i=document.createElement("img");let k=0;i.src=list[0]||"";
+ i.onerror=()=>{if(++k<list.length)i.src=list[k];else i.style.visibility="hidden"};return i}
+const skins=c=>IM[CHARS[c].p]||[];
+// ===== ÉTAT =====
+let tmr,tab=0,mode=0,Q=[],i=0,streak=0,errs=[],good=0,locked=false;
+const MODES=["Tous les modes (Mixte)","Kit complet → Char","Spéciale seule → Char","Aptitude seule → Char","Char → Spéciale","Char → Aptitude","Effet seul → Char"];
+function balanced(){let o=[];while(o.length<N){let b=shuf(CHARS.map((_,k)=>k));if(o.length&&b[0]==o[o.length-1])b.push(b.shift());o.push(...b)}return o.slice(0,N)}
+function opts(c,type,m){ // returns [{l,ok}]
+ const others=shuf(CHARS.map((_,k)=>k).filter(k=>k!=c)).slice(0,2);
+ const f={0:k=>CHARS[k].n,1:k=>CHARS[k].s[0],2:k=>CHARS[k].a[0]}[type];
+ return shuf([c,...others].map(k=>({l:f(k),ok:k==c})))}
+function makeQ(c){
+ if(tab==0)return{c,skin:rnd(skins(c).length?skins(c):[""]),o:opts(c,0),html:'<div class="q">Quel est ce char ?</div>',img:1};
+ const m=mode||1+Math.random()*6|0,C=CHARS[c];
+ const S=`<div class="sp">⚡ ${C.s[0]}</div>`,A=`<div class="ap">★ ${C.a[0]}</div>`;
+ if(m==1)return{c,o:opts(c,0),html:S+A+'<div class="q">Quel char ?</div>'};
+ if(m==2)return{c,o:opts(c,0),html:S+'<div class="q">Quel char ?</div>'};
+ if(m==3)return{c,o:opts(c,0),html:A+'<div class="q">Quel char ?</div>'};
+ if(m==4)return{c,o:opts(c,1),html:`<div class="q"><b>${C.n}</b></div><div class="sp">Sa Capacité spéciale ?</div>`};
+ if(m==5)return{c,o:opts(c,2),html:`<div class="q"><b>${C.n}</b></div><div class="ap">Son Aptitude ?</div>`};
+ const sp=Math.random()<.5;return{c,o:opts(c,0),html:`<div class="${sp?"sp":"ap"}">${sp?"Capacité spéciale":"Aptitude"}</div><div class="d">${sp?C.s[1]:C.a[1]}</div><div class="q">Quel char ?</div>`}}
+function start(list){clearTimeout(tmr);Q=list||balanced().map(makeQ);i=0;good=0;errs=[];streak=0;render()}
+function render(){
+ $("#t0").className=tab==0?"on":"";$("#t1").className=tab==1?"on":"";
+ if(i>=Q.length)return bilan();
+ $("#pg").textContent=`${i+1} / ${Q.length}`;$("#pb").style.width=(i/Q.length*100)+"%";$("#st").textContent="🔥 "+streak;
+ locked=false;const q=Q[i],card=$("#card");card.innerHTML="";
+ if(tab==1&&!document.getElementById("sel")){}
+ if(q.img){card.appendChild(img(q.skin?[q.skin]:skins(q.c)))}
+ const d=document.createElement("div");d.innerHTML=q.html;card.appendChild(d);
+ if(tab==1){const s=document.createElement("select");s.id="sel";MODES.forEach((t,k)=>s.add(new Option(t,k)));s.value=mode;s.onchange=()=>{mode=+s.value;start()};card.prepend(s)}
+ const a=$("#ans");a.innerHTML="";
+ q.o.forEach(o=>{const b=document.createElement("button");b.textContent=o.l;b.onclick=()=>pick(b,o);b._o=o;a.appendChild(b)})}
+function pick(b,o){
+ if(locked)return;locked=true;const q=Q[i],bs=[...$("#ans").children];
+ const right=bs.find(x=>x._o.ok);right.classList.add("ok");
+ if(tab==1){const t=img(skins(q.c));right.prepend(t)}
+ if(o.ok){good++;streak++;$("#st").textContent="🔥 "+streak;tmr=setTimeout(()=>{i++;render()},700)}
+ else{b.classList.add("ko");streak=0;errs.push({q,bad:o.l,good:right._o.l});
+  const n=document.createElement("button");n.className="next";n.textContent="Question suivante ▶";n.onclick=()=>{i++;render()};$("#ans").appendChild(n);$("#card").onclick=()=>{$("#card").onclick=null;if(locked&&i<Q.length){i++;render()}}}}
+function bilan(){
+ $("#pb").style.width="100%";const p=Math.round(good/Q.length*100),c=$("#card");
+ const ap=p>=90?"Excellent, vrai expert !":p>=70?"Très bien !":p>=50?"Pas mal, continuez !":"À retravailler 💪";
+ c.innerHTML=`<div class="big">${p} %</div><div>${good} / ${Q.length} — ${ap}</div><div class="res"></div>`;
+ const r=c.querySelector(".res");
+ errs.forEach(e=>{const d=document.createElement("div");d.appendChild(img(skins(e.q.c)));const t=document.createElement("span");t.innerHTML=`<b>${CHARS[e.q.c].n}</b><br>❌ ${e.bad}<br>✅ <b>${e.good}</b>`;d.appendChild(t);r.appendChild(d)});
+ const a=$("#ans");a.innerHTML="";
+ const bt=(t,f)=>{const b=document.createElement("button");b.textContent=t;b.onclick=f;a.appendChild(b)};
+ bt("Recommencer une série de 50",()=>start());
+ if(errs.length)bt("Rejouer uniquement mes erreurs",()=>start(shuf(errs.map(e=>({...e.q,o:shuf(e.q.o)})))))}
+$("#t0").onclick=()=>{tab=0;start()};$("#t1").onclick=()=>{tab=1;start()};
+loadImgs().then(()=>start());
+</script></body></html>
